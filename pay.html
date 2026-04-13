@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SplitSOL — Pay</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Solana web3.js from CDN -->
+  <script src="https://unpkg.com/@solana/web3.js@latest/lib/index.iife.min.js"></script>
+</head>
+<body>
+  <div class="app">
+    <a class="back-link" href="index.html">← SplitSOL</a>
+
+    <!-- Invalid link state -->
+    <div class="card" id="invalid-card" style="display:none;">
+      <div class="section-title">Invalid link</div>
+      <p style="font-size:14px; color:#666;">This payment link is missing required information. Please ask the sender for a new link.</p>
+    </div>
+
+    <!-- Payment card -->
+    <div class="card" id="pay-card" style="display:none;">
+      <div class="section-title">Payment request</div>
+      <div class="pay-amount" id="pay-amount">— <span>SOL</span></div>
+      <div class="pay-meta" id="pay-memo"></div>
+
+      <div style="font-size:12px; color:#888; margin-bottom:4px;">Pay to</div>
+      <div class="pay-to" id="pay-to"></div>
+
+      <!-- Wallet connect for payer -->
+      <div id="payer-connect-section">
+        <button class="btn" id="payer-connect-btn" onclick="handlePayerConnect()">Connect Phantom to pay</button>
+      </div>
+
+      <!-- Pay button (shown after connect) -->
+      <div id="payer-pay-section" class="hidden">
+        <div class="wallet-status" style="margin-bottom: 12px;">
+          <div class="dot connected"></div>
+          <span class="status-text" id="payer-address-display"></span>
+        </div>
+        <div class="balance-row" id="payer-balance-row" style="margin-bottom:12px;">
+          <span class="balance-label">Your balance</span>
+          <span class="balance-value" id="payer-balance-val">— SOL</span>
+        </div>
+        <button class="btn btn-primary" id="pay-btn" onclick="handlePay()">Pay now</button>
+      </div>
+
+      <!-- Transaction result -->
+      <div class="tx-result" id="tx-result">
+        <div id="tx-message"></div>
+        <div class="tx-hash" id="tx-hash"></div>
+      </div>
+    </div>
+
+    <div class="notice">Runs on Solana Devnet — no real funds needed</div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    // Make solanaWeb3 globally accessible for app.js sendSOL()
+    window.solanaWeb3 = solanaWeb3;
+
+    const params = getPaymentParams();
+
+    // Validate link
+    if (!params.to || !params.amount || isNaN(parseFloat(params.amount))) {
+      document.getElementById('invalid-card').style.display = 'block';
+    } else {
+      document.getElementById('pay-card').style.display = 'block';
+      document.getElementById('pay-amount').innerHTML = params.amount + ' <span>SOL</span>';
+      document.getElementById('pay-memo').textContent = params.memo;
+      document.getElementById('pay-to').textContent = params.to;
+    }
+
+    async function handlePayerConnect() {
+      const address = await connectWallet();
+      if (!address) return;
+      walletAddress = address;
+
+      document.getElementById('payer-connect-section').classList.add('hidden');
+      document.getElementById('payer-pay-section').classList.remove('hidden');
+      document.getElementById('payer-address-display').textContent = shortAddress(address);
+      document.getElementById('payer-balance-row').style.display = 'flex';
+
+      const bal = await fetchBalance(address);
+      document.getElementById('payer-balance-val').textContent = bal ? bal + ' SOL' : '— SOL';
+    }
+
+    async function handlePay() {
+      const btn = document.getElementById('pay-btn');
+      const resultBox = document.getElementById('tx-result');
+      const txMessage = document.getElementById('tx-message');
+      const txHash = document.getElementById('tx-hash');
+
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+      resultBox.style.display = 'none';
+
+      try {
+        const sig = await sendSOL(params.to, parseFloat(params.amount));
+        resultBox.className = 'tx-result success';
+        txMessage.textContent = 'Payment sent successfully!';
+        txHash.textContent = 'Tx: ' + sig;
+        resultBox.style.display = 'block';
+        btn.textContent = 'Paid!';
+        btn.className = 'btn btn-success';
+      } catch (e) {
+        resultBox.className = 'tx-result error';
+        txMessage.textContent = 'Payment failed: ' + (e.message || 'Unknown error');
+        txHash.textContent = '';
+        resultBox.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = 'Try again';
+      }
+    }
+  </script>
+</body>
+</html>
